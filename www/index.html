@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b0805">
+<title>ماكرو المعاتيق</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="sky" aria-hidden="true">
+  <div class="pattern"></div>
+  <i class="laser l1"></i><i class="laser l2"></i><i class="laser l3"></i>
+  <div class="sparks"></div>
+</div>
+
+<main id="app">
+  <!-- الرئيسية -->
+  <section class="view on" id="v-home">
+    <header class="top">
+      <div class="brand">
+        <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
+          <circle cx="24" cy="24" r="19" class="logo-ring"/>
+          <path class="logo-bolt" d="M27 10 19 26h6l-3 12 11-17h-6l3-11z"/>
+        </svg>
+        <div>
+          <h1>ماكرو المعاتيق</h1>
+          <p id="count" class="muted">لا ماكرو بعد</p>
+        </div>
+      </div>
+    </header>
+
+    <button class="alert" id="needAccess" hidden data-ask="access">
+      <b>فعّل «إمكانية الوصول»</b>
+      <span>بدونها لا يُفتح تطبيق ولا يُغلق في وقته دون لمس.</span>
+    </button>
+
+    <button class="hero" id="quick">
+      <span class="hero-clock" aria-hidden="true">
+        <svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27"/><line class="hh" x1="32" y1="32" x2="32" y2="17"/><line class="mh" x1="32" y1="32" x2="45" y2="32"/><circle cx="32" cy="32" r="3"/></svg>
+      </span>
+      <span class="hero-text">
+        <b>افتح تطبيقًا وأغلقه في وقته</b>
+        <span>اختر التطبيق ووقت الفتح ووقت الإغلاق، والباقي على الماكرو.</span>
+      </span>
+    </button>
+
+    <div class="grid" id="list"></div>
+    <div class="empty" id="empty" hidden>
+      <p>لم تصنع ماكرو بعد.</p>
+      <p class="muted">ابدأ بالبطاقة الذهبية أعلاه، أو اضغط «ماكرو جديد».</p>
+    </div>
+    <div class="spacer"></div>
+    <button class="fab btn gold" id="add"><span class="plus">+</span> ماكرو جديد</button>
+  </section>
+
+  <!-- المحرّر -->
+  <section class="view" id="v-edit">
+    <header class="bar">
+      <button class="icon-btn" data-back aria-label="رجوع">‹</button>
+      <h2 id="editTitle">ماكرو جديد</h2>
+      <button class="icon-btn danger" id="del" aria-label="حذف الماكرو" hidden>🗑</button>
+    </header>
+    <div class="scroll">
+      <label class="field">
+        <span>اسم الماكرو</span>
+        <input id="name" maxlength="40" placeholder="مثل: فتح القرآن صباحًا">
+      </label>
+
+      <h3 class="step"><span class="dot">١</span> متى يعمل؟</h3>
+      <div id="trigger"></div>
+
+      <h3 class="step"><span class="dot">٢</span> ماذا يفعل؟ <small class="muted">بالترتيب من الأعلى</small></h3>
+      <ol id="actions" class="actions"></ol>
+      <button class="btn ghost wide" id="addAct">+ أضف إجراءً</button>
+      <div class="spacer"></div>
+    </div>
+    <footer class="dock">
+      <button class="btn teal" id="test">جرّب الآن</button>
+      <button class="btn gold grow" id="save">احفظ الماكرو</button>
+    </footer>
+  </section>
+
+  <!-- السجل -->
+  <section class="view" id="v-log">
+    <header class="bar">
+      <button class="icon-btn" data-back aria-label="رجوع">‹</button>
+      <h2>سجل التنفيذ</h2><span></span>
+    </header>
+    <div class="scroll"><ul id="logList" class="log"></ul></div>
+  </section>
+
+  <!-- الأذونات -->
+  <section class="view" id="v-perm">
+    <header class="bar">
+      <button class="icon-btn" data-back aria-label="رجوع">‹</button>
+      <h2>الأذونات</h2><span></span>
+    </header>
+    <div class="scroll">
+      <p class="lead">كل إذن يفتح بابًا من أبواب الماكرو. فعّل ما تحتاجه ماكروهاتك فقط.</p>
+      <div id="permList" class="perms"></div>
+      <div class="card honor" id="honorBox" hidden>
+        <h3>هاتف هونر: لا تدع النظام يوقف الماكرو</h3>
+        <ol class="steps">
+          <li>اضغط «إدارة التشغيل» أدناه، وابحث عن «ماكرو المعاتيق».</li>
+          <li>أطفئ «الإدارة التلقائية»، ثم فعّل الخيارات الثلاثة: التشغيل التلقائي، والتشغيل الثانوي، والتشغيل في الخلفية.</li>
+          <li>من شاشة التطبيقات الأخيرة اسحب بطاقة التطبيق إلى الأسفل لقفلها، فلا تُغلق عند التنظيف.</li>
+        </ol>
+        <button class="btn gold wide" data-ask="honor">إدارة التشغيل</button>
+      </div>
+    </div>
+  </section>
+
+  <nav class="tabs" id="tabs">
+    <button class="tab on" data-go="home"><i>▦</i>الماكروهات</button>
+    <button class="tab" data-go="log"><i>☰</i>السجل</button>
+    <button class="tab" data-go="perm"><i>⚿</i>الأذونات<b class="badge" id="permBadge" hidden></b></button>
+  </nav>
+</main>
+
+<!-- النوافذ السفلية -->
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true">
+  <div class="grip"></div>
+  <div id="sheetBody"></div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

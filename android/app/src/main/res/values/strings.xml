@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ماكرو المعاتيق</string>
+    <string name="access_desc">يتيح لماكرو المعاتيق معرفة التطبيق المفتوح لتشغيل ماكرو «عند فتح تطبيق»، وإغلاق التطبيقات وقفل الشاشة وفتح التطبيقات في وقتها دون لمس. لا يقرأ التطبيق ما تكتبه ولا محتوى الشاشات.</string>
+    <color name="dark">#0b0805</color>
+    <color name="gold">#F2B632</color>
+    <color name="brown">#1a120b</color>
+</resources>

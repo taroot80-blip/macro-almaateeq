@@ -27,7 +27,9 @@ final class Engine {
     private static TextToSpeech tts;
     private static boolean ttsReady;
 
-    static void run(final Context ctx, final JSONObject macro) {
+    static void run(Context ctx, JSONObject macro) { run(ctx, macro, null); }
+
+    static void run(final Context ctx, final JSONObject macro, final Runnable done) {
         final Context c = ctx.getApplicationContext();
         new Thread(new Runnable() {
             public void run() {
@@ -52,6 +54,7 @@ final class Engine {
                 } finally {
                     Store.log(c, name, fails.length() == 0 ? "نُفّذ" : fails.toString().trim());
                     if (wl.isHeld()) wl.release();
+                    if (done != null) done.run();
                 }
             }
         }).start();
@@ -116,18 +119,46 @@ final class Engine {
         }
     }
 
-    private static String open(final Context c, String pkg) {
+    private static String open(final Context c, final String pkg) throws InterruptedException {
         final Intent i = c.getPackageManager().getLaunchIntentForPackage(pkg);
         if (i == null) return "التطبيق غير مثبّت.";
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
-        // خدمة إمكانية الوصول تجيز فتح التطبيقات من الخلفية، وكذلك إذن الظهور فوق التطبيقات.
+        // أندرويد يمنع فتح تطبيق من الخلفية إلا لخدمة «إمكانية الوصول» أو إذن «الظهور فوق التطبيقات».
         final Context from = Access.self != null ? Access.self : c;
         new Handler(Looper.getMainLooper()).post(new Runnable() {
             public void run() { try { from.startActivity(i); } catch (Exception ignored) { } }
         });
-        if (Access.self == null && !Settings.canDrawOverlays(c))
-            return "فتح التطبيق في الخلفية يحتاج «إمكانية الوصول».";
-        return null;
+        Thread.sleep(2500);
+        if (Access.self != null) {
+            if (pkg.equals(Access.current)) return null;
+            // لم يظهر التطبيق: نعرضه بإشعار ملء الشاشة، فيُفتح بلمسة واحدة على الأقل.
+            openByNotification(c, pkg, i);
+            return Settings.canDrawOverlays(c) ? "منعه النظام، فأُرسل إشعار لفتحه."
+                    : "منعه النظام: فعّل «الظهور فوق التطبيقات».";
+        }
+        if (Settings.canDrawOverlays(c)) return null;
+        openByNotification(c, pkg, i);
+        return "لم يُفتح تلقائيًا: فعّل «إمكانية الوصول».";
+    }
+
+    private static void openByNotification(Context c, String pkg, Intent launch) {
+        channels(c);
+        String label = pkg;
+        try { label = c.getPackageManager().getApplicationLabel(c.getPackageManager().getApplicationInfo(pkg, 0)).toString(); }
+        catch (Exception ignored) { }
+        PendingIntent pi = PendingIntent.getActivity(c, pkg.hashCode(), launch,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Notification n = new Notification.Builder(c, CH_OPEN)
+                .setSmallIcon(R.drawable.ic_fg)
+                .setContentTitle("حان وقت " + label)
+                .setContentText("المس لفتح " + label)
+                .setCategory(Notification.CATEGORY_ALARM)
+                .setFullScreenIntent(pi, true)
+                .setContentIntent(pi)
+                .setAutoCancel(true)
+                .setTimeoutAfter(5 * 60 * 1000L)
+                .build();
+        c.getSystemService(NotificationManager.class).notify(pkg.hashCode(), n);
     }
 
     private static String close(Context c, String pkg) throws InterruptedException {
@@ -142,11 +173,12 @@ final class Engine {
         return null;
     }
 
-    static final String CH_RUN = "run", CH_WATCH = "watch";
+    static final String CH_RUN = "run", CH_WATCH = "watch", CH_OPEN = "open";
 
     static void channels(Context c) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel(CH_RUN, "تنبيهات الماكرو", NotificationManager.IMPORTANCE_HIGH));
+        nm.createNotificationChannel(new NotificationChannel(CH_OPEN, "فتح التطبيقات في وقتها", NotificationManager.IMPORTANCE_HIGH));
         NotificationChannel w = new NotificationChannel(CH_WATCH, "المراقبة الدائمة", NotificationManager.IMPORTANCE_MIN);
         w.setShowBadge(false);
         nm.createNotificationChannel(w);

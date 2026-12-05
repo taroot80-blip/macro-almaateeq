@@ -21,8 +21,16 @@ public class Alarm extends BroadcastReceiver {
         if (id == null) return;
         JSONObject m = Store.find(c, id);
         if (m == null || !m.optBoolean("on", true)) return;
-        Engine.run(c, m);
+        // goAsync يُبقي العملية حيّة حتى تنتهي الإجراءات، فلا يقتلها النظام في منتصفها.
+        final PendingResult pr = goAsync();
+        final java.util.concurrent.atomic.AtomicBoolean once = new java.util.concurrent.atomic.AtomicBoolean();
+        final Runnable finish = new Runnable() {
+            public void run() { if (once.compareAndSet(false, true)) { try { pr.finish(); } catch (Exception ignored) { } } }
+        };
         schedule(c, m);
+        Engine.run(c, m, finish);
+        // ماكرو فيه «انتظر» طويل يكمل بقفل التنبيه؛ ولا نحبس المستقبِل أكثر من ثماني ثوانٍ.
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(finish, 8000);
     }
 
     private static PendingIntent pi(Context c, String id) {
@@ -56,8 +64,13 @@ public class Alarm extends BroadcastReceiver {
         if (at <= 0) return;
         AlarmManager am = c.getSystemService(AlarmManager.class);
         PendingIntent p = pi(c, m.optString("id"));
-        if (exactAllowed(c)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p);
-        else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p);
+        // منبّه بدرجة «منبّه ساعة»: أعلى أولوية، لا يؤجله توفير الطاقة ولا هونر.
+        if (exactAllowed(c)) {
+            PendingIntent show = PendingIntent.getActivity(c, 1, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+            try { am.setAlarmClock(new AlarmManager.AlarmClockInfo(at, show), p); return; }
+            catch (SecurityException e) { /* يتابع إلى الطريقة التالية */ }
+        }
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p);
     }
 
     /** أقرب موعد قادم؛ days قيم Calendar.DAY_OF_WEEK (1 الأحد … 7 السبت)، وفارغة تعني كل يوم. */

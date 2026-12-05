@@ -42,7 +42,7 @@ const PERM = {
   battery: { i: '🔋', n: 'استثناء من توفير البطارية', d: 'حتى لا يوقف النظام الماكرو في الخلفية.', s: 'استثنِه من توفير البطارية' },
   dnd: { i: '🔕', n: 'عدم الإزعاج', d: 'لتغيير وضع الرنين ومستوى الصوت.', s: 'يحتاج إذن «عدم الإزعاج»' },
   write: { i: '☀️', n: 'تعديل إعدادات النظام', d: 'لتغيير السطوع.', s: 'يحتاج «تعديل إعدادات النظام»' },
-  overlay: { i: '🪟', n: 'الظهور فوق التطبيقات', d: 'طريق احتياطي لفتح التطبيقات إن توقفت «إمكانية الوصول».', s: 'يحتاج «الظهور فوق التطبيقات»' },
+  overlay: { i: '🪟', n: 'الظهور فوق التطبيقات', d: 'يسمح بفتح التطبيق في وقته وأنت في تطبيق آخر أو الشاشة مقفلة. مهم في هونر.', s: 'يحتاج «الظهور فوق التطبيقات»' },
   location: { i: '📍', n: 'الموقع', d: 'يشترطه أندرويد لمعرفة اسم شبكة الواي فاي فقط.', s: 'اسم الشبكة يحتاج إذن الموقع' },
   bt: { i: '🎧', n: 'أجهزة البلوتوث', d: 'لمعرفة اسم جهاز البلوتوث المتصل.', s: 'اسم الجهاز يحتاج إذن البلوتوث' }
 };
@@ -141,7 +141,7 @@ function renderHome() {
       <span class="acts">${(m.actions || []).map(a => `<span title="${esc(actText(a))}">${ACT[a.type] ? ACT[a.type].i : ''}</span>`).join('<span class="muted">‹</span>')}</span>
     </button>`;
   }).join('');
-  const missing = ['access', 'exact', 'battery', 'notif'].filter(k => !perms[k]).length;
+  const missing = ['access', 'overlay', 'exact', 'battery', 'notif'].filter(k => !perms[k]).length;
   $('#permBadge').hidden = !missing;
   $('#permBadge').textContent = ar(missing);
 }
@@ -220,7 +220,7 @@ function renderActions() {
   $('#actions').innerHTML = cur.actions.map((a, i) => {
     let body = '';
     switch (a.type) {
-      case 'open': body = appChip('aapp', a.pkg, a.label) + warn('access'); break;
+      case 'open': body = appChip('aapp', a.pkg, a.label) + (warn('access') || warn('overlay')); break;
       case 'close': body = appChip('aapp', a.pkg, a.label) + warn('access'); break;
       case 'volume': body = seg('aset', 'stream', [['media', 'الوسائط'], ['ring', 'الرنين'], ['alarm', 'المنبه']], a.stream)
         + range('ain', 'level', a.level, 0, 100, 5, '٪') + (a.stream === 'ring' ? warn('dnd') : ''); break;
@@ -412,7 +412,7 @@ function renderLog() {
   }).join('') : '<li><div><b>لا شيء بعد</b><small>يظهر هنا كل ماكرو يعمل، ووقته، وما تعذّر منه.</small></div></li>';
 }
 function renderPerms() {
-  const order = ['access', 'exact', 'battery', 'notif', 'dnd', 'write', 'overlay', 'location', 'bt'];
+  const order = ['access', 'overlay', 'battery', 'notif', 'exact', 'dnd', 'write', 'location', 'bt'];
   $('#permList').innerHTML = order.map((k, i) => `<div class="perm" style="animation-delay:${i * 40}ms"><span class="ico">${PERM[k].i}</span>
     <div><b>${PERM[k].n}</b><small>${PERM[k].d}</small></div>
     ${perms[k] ? '<span class="state ok">مفعّل ✔</span>' : `<button class="state go" data-ask="${k}">فعّل</button>`}</div>`).join('');

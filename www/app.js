@@ -48,6 +48,16 @@ const PERM = {
 };
 const DAYS = [[1, 'أحد'], [2, 'إثنين'], [3, 'ثلاثاء'], [4, 'أربعاء'], [5, 'خميس'], [6, 'جمعة'], [7, 'سبت']];
 
+const PLATFORM = (() => { try { return (M.platform && M.platform()) || 'android'; } catch (e) { return 'android'; } })();
+const WIN = PLATFORM === 'windows';
+if (WIN) {
+  delete TRIG.bt;                       // البلوتوث غير متاح في نسخة ويندوز الأولى
+  TRIG.power.n = 'الشاحن';
+  ACT.ringer.n = 'كتم الصوت';
+  PERM.autostart = { i: '🪟', n: 'التشغيل مع ويندوز', d: 'يبدأ البرنامج مخفيًا بجانب الساعة عند تشغيل الكمبيوتر، فتعمل ماكروهاتك دون أن تفتحه.' };
+  PERM.voice = { i: '🗣️', n: 'الصوت العربي', d: 'لنطق النصوص بالعربية: أضف اللغة العربية مع ميزة «تحويل النص إلى كلام» من إعدادات اللغة.' };
+}
+
 let list = [], perms = {}, appsCache = null, cur = null, curIsNew = false, view = 'home';
 
 /* ———————— أدوات ———————— */
@@ -82,8 +92,8 @@ function actText(a) {
   switch (a.type) {
     case 'open': return 'افتح ' + (a.label || '…');
     case 'close': return 'أغلق ' + (a.label || '…');
-    case 'volume': return 'صوت ' + ({ media: 'الوسائط', ring: 'الرنين', alarm: 'المنبه' }[a.stream]) + ' ' + ar(a.level) + '٪';
-    case 'ringer': return { normal: 'رنين عادي', vibrate: 'اهتزاز', silent: 'صامت' }[a.mode];
+    case 'volume': return (WIN ? 'الصوت ' : 'صوت ' + ({ media: 'الوسائط', ring: 'الرنين', alarm: 'المنبه' }[a.stream]) + ' ') + ar(a.level) + '٪';
+    case 'ringer': return WIN ? (a.mode === 'normal' ? 'أعد الصوت' : 'اكتم الصوت') : { normal: 'رنين عادي', vibrate: 'اهتزاز', silent: 'صامت' }[a.mode];
     case 'bright': return a.auto ? 'سطوع تلقائي' : 'سطوع ' + ar(a.level) + '٪';
     case 'wait': return 'انتظر ' + durText(a.sec);
     default: return ACT[a.type].n;
@@ -141,7 +151,7 @@ function renderHome() {
       <span class="acts">${(m.actions || []).map(a => `<span title="${esc(actText(a))}">${ACT[a.type] ? ACT[a.type].i : ''}</span>`).join('<span class="muted">‹</span>')}</span>
     </button>`;
   }).join('');
-  const missing = ['access', 'overlay', 'exact', 'battery', 'notif'].filter(k => !perms[k]).length;
+  const missing = (WIN ? ['autostart'] : ['access', 'overlay', 'exact', 'battery', 'notif']).filter(k => !perms[k]).length;
   $('#permBadge').hidden = !missing;
   $('#permBadge').textContent = ar(missing);
 }
@@ -222,12 +232,13 @@ function renderActions() {
     switch (a.type) {
       case 'open': body = appChip('aapp', a.pkg, a.label) + (warn('access') || warn('overlay')); break;
       case 'close': body = appChip('aapp', a.pkg, a.label) + warn('access'); break;
-      case 'volume': body = seg('aset', 'stream', [['media', 'الوسائط'], ['ring', 'الرنين'], ['alarm', 'المنبه']], a.stream)
+      case 'volume': body = (WIN ? '' : seg('aset', 'stream', [['media', 'الوسائط'], ['ring', 'الرنين'], ['alarm', 'المنبه']], a.stream))
         + range('ain', 'level', a.level, 0, 100, 5, '٪') + (a.stream === 'ring' ? warn('dnd') : ''); break;
-      case 'ringer': body = seg('aset', 'mode', [['normal', 'عادي'], ['vibrate', 'اهتزاز'], ['silent', 'صامت']], a.mode) + warn('dnd'); break;
+      case 'ringer': body = WIN ? seg('aset', 'mode', [['silent', 'اكتم الصوت'], ['normal', 'أعد الصوت']], a.mode)
+        : seg('aset', 'mode', [['normal', 'عادي'], ['vibrate', 'اهتزاز'], ['silent', 'صامت']], a.mode) + warn('dnd'); break;
       case 'bright': body = seg('aset', 'auto', [[false, 'يدوي'], [true, 'تلقائي']], !!a.auto)
         + (a.auto ? '' : range('ain', 'level', a.level, 5, 100, 5, '٪')) + warn('write'); break;
-      case 'lock': body = `<p class="note">تُقفل الشاشة كما لو ضغطت زر التشغيل.</p>` + warn('access'); break;
+      case 'lock': body = `<p class="note">${WIN ? 'يُقفل ويندوز كما لو ضغطت Win + L.' : 'تُقفل الشاشة كما لو ضغطت زر التشغيل.'}</p>` + warn('access'); break;
       case 'wake': body = `<p class="note">تُضاء الشاشة عشر ثوانٍ.</p>`; break;
       case 'notify': body = `<input data-ain="text" value="${esc(a.text)}" placeholder="نص التنبيه">` + warn('notif'); break;
       case 'speak': body = `<input data-ain="text" value="${esc(a.text)}" placeholder="الجملة التي يقرؤها الهاتف بصوت مسموع">`; break;
@@ -412,10 +423,10 @@ function renderLog() {
   }).join('') : '<li><div><b>لا شيء بعد</b><small>يظهر هنا كل ماكرو يعمل، ووقته، وما تعذّر منه.</small></div></li>';
 }
 function renderPerms() {
-  const order = ['access', 'overlay', 'battery', 'notif', 'exact', 'dnd', 'write', 'location', 'bt'];
+  const order = WIN ? ['autostart', 'voice'] : ['access', 'overlay', 'battery', 'notif', 'exact', 'dnd', 'write', 'location', 'bt'];
   $('#permList').innerHTML = order.map((k, i) => `<div class="perm" style="animation-delay:${i * 40}ms"><span class="ico">${PERM[k].i}</span>
     <div><b>${PERM[k].n}</b><small>${PERM[k].d}</small></div>
-    ${perms[k] ? '<span class="state ok">مفعّل ✔</span>' : `<button class="state go" data-ask="${k}">فعّل</button>`}</div>`).join('');
+    ${perms[k] ? (k === 'autostart' ? `<button class="state ok" data-ask="${k}">مفعّل ✔</button>` : '<span class="state ok">مفعّل ✔</span>') : `<button class="state go" data-ask="${k}">فعّل</button>`}</div>`).join('');
   $('#honorBox').hidden = !perms.honor;
 }
 
@@ -561,5 +572,8 @@ $('#themeBtn').onclick = () => {
   M.put('theme', t); buzz(15); applyTheme(t, true);
 };
 applyTheme(M.get('theme') || 'gold');
+
+document.body.classList.toggle('win', WIN);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') window.back(); });
 
 loadPerms(); load(); renderHome();

@@ -437,3 +437,10 @@ body.tasweeq {
 .tasweeq .honor h3 { color: #173a2b; }
 .tasweeq .toast { background: #173a2b; border-color: #24553f; color: #fff; box-shadow: 0 10px 28px rgba(23,58,43,.3); }
 .tasweeq .flash { background: radial-gradient(circle at 50% 90%, rgba(200,150,62,.3), transparent 60%); }
+
+/* ويندوز: لا لمس، فالمؤشر يدل على ما يُضغط، والنص قابل للتحديد في الحقول فقط */
+body.win button, body.win .tile { cursor: pointer; }
+@media (hover: hover) and (pointer: fine) {
+  .tile:hover, .pick:hover { border-color: var(--line2); transform: translateY(-2px); }
+  .btn:hover { filter: brightness(1.06); }
+}

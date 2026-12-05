@@ -1,4 +1,4 @@
-name: Build APK
+name: Build
 on:
   push:
     branches: [main]
@@ -47,3 +47,34 @@ jobs:
           gh release delete latest --yes --cleanup-tag 2>/dev/null || true
           gh release create latest out/* --title "ماكرو المعاتيق — أحدث APK" \
             --notes "نزّل macro-almaateeq.apk وثبّته على هاتف أندرويد."
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '8.0.x' }
+      - name: Build
+        working-directory: windows
+        run: dotnet build MacroAlmaateeq.csproj -c Release
+      - name: Setup.exe
+        working-directory: windows
+        shell: pwsh
+        env:
+          APP_VERSION: 1.0.${{ github.run_number }}
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc setup.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Get-ChildItem ..\out
+      - uses: actions/upload-artifact@v4
+        with: { name: macro-almaateeq-windows, path: out/MacroAlmaateeq-Setup.exe }
+      - name: Publish setup.exe
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete windows-latest --yes --cleanup-tag 2>/dev/null || true
+          gh release create windows-latest out/MacroAlmaateeq-Setup.exe --title "ماكرو المعاتيق — ويندوز" \
+            --notes "نزّل MacroAlmaateeq-Setup.exe وشغّله لتثبيت البرنامج على ويندوز 10 أو 11."

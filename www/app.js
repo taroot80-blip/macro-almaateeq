@@ -10,7 +10,7 @@ const M = window.M || (() => {
   return {
     macros: () => ls('macros', '[]'), save: j => set('macros', j), log: () => ls('log', '[]'),
     get: k => ls('ui_' + k, ''), put: (k, v) => set('ui_' + k, v),
-    runNow: () => { }, buzz: () => { }, ask: () => { },
+    runNow: () => { }, buzz: () => { }, ask: () => { }, theme: () => { },
     apps: () => JSON.stringify(apps.map(([pkg, label]) => ({ pkg, label }))),
     perms: () => JSON.stringify({ access: false, exact: true, overlay: false, dnd: false, write: false, battery: false, notif: true, location: false, bt: true, honor: true })
   };
@@ -546,5 +546,20 @@ $('#quick').onclick = () => { buzz(12); quick(); };
     s.appendChild(p);
   }
 })();
+
+/* واجهتان: الذهبية الداكنة، وواجهة «تسويق» الفاتحة */
+function applyTheme(t, anim) {
+  const light = t === 'tasweeq';
+  document.body.classList.toggle('tasweeq', light);
+  $('#themeName').textContent = light ? 'تسويق' : 'الذهبية';
+  document.querySelector('meta[name=theme-color]').content = light ? '#173a2b' : '#0b0805';
+  try { M.theme(light); } catch (e) { }
+  if (anim) { flash(); toast(light ? 'واجهة تسويق' : 'الواجهة الذهبية'); }
+}
+$('#themeBtn').onclick = () => {
+  const t = document.body.classList.contains('tasweeq') ? 'gold' : 'tasweeq';
+  M.put('theme', t); buzz(15); applyTheme(t, true);
+};
+applyTheme(M.get('theme') || 'gold');
 
 loadPerms(); load(); renderHome();

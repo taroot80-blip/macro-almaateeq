@@ -86,6 +86,7 @@ public class MainActivity extends Activity {
                 return new WebResourceResponse("image/png", null, new ByteArrayInputStream(icon(r.getUrl().getLastPathSegment())));
             }
         });
+        paint("tasweeq".equals(Store.prefs(this).getString("ui_theme", "")));
         web.loadUrl("file:///android_asset/www/index.html");
         Alarm.scheduleAll(this);
         Watch.sync(this);
@@ -118,6 +119,21 @@ public class MainActivity extends Activity {
         web.evaluateJavascript("window.back?back():false", new ValueCallback<String>() {
             public void onReceiveValue(String v) { if (!"true".equals(v)) finish(); }
         });
+    }
+
+    /** ألوان أشرطة النظام حسب الواجهة: الذهبية الداكنة، أو «تسويق» برأس أخضر وأسفل فاتح. */
+    @SuppressWarnings("deprecation")
+    private void paint(boolean light) {
+        int top = light ? 0xff173a2b : DARK, bottom = light ? 0xffffffff : DARK;
+        getWindow().setStatusBarColor(top);
+        getWindow().setNavigationBarColor(bottom);
+        topPad.setBackgroundColor(top);
+        bottomPad.setBackgroundColor(bottom);
+        web.setBackgroundColor(light ? 0xfff6f7f5 : DARK);
+        View d = getWindow().getDecorView();
+        int f = d.getSystemUiVisibility();
+        f = light ? (f | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR) : (f & ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        d.setSystemUiVisibility(f & ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
     }
 
     private boolean accessOn() {
@@ -195,6 +211,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void ask(final String which) {
             runOnUiThread(new Runnable() { public void run() { askNow(which); } });
+        }
+
+        @JavascriptInterface
+        public void theme(final boolean light) {
+            runOnUiThread(new Runnable() { public void run() { paint(light); } });
         }
 
         @JavascriptInterface

@@ -24,7 +24,7 @@ jobs:
         env:
           KS_B64: ${{ secrets.KS_B64 }}
           KS_PASSWORD: ${{ secrets.KS_PASSWORD }}
-          KS_ALIAS: macro
+          KS_ALIAS: macro-almaateeq-upload
           KS_FILE: macro-upload.jks
         run: |
           mkdir -p ../out

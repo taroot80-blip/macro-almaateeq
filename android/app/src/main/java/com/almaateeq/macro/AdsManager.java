@@ -44,8 +44,8 @@ public final class AdsManager {
     static final String APP_ID = "macro";
     // أرقام الوحدات الحقيقية تُكتب هنا بعد إنشاء التطبيق في AdMob (macro_banner_bottom وmacro_interstitial_break).
     // ما دامت فارغة، أو في نسخة التجربة، تُعرض إعلانات Google التجريبية.
-    static final String REAL_BANNER = "";
-    static final String REAL_INTERSTITIAL = "";
+    static final String REAL_BANNER = "ca-app-pub-3387103384174605/6483244642";
+    static final String REAL_INTERSTITIAL = "ca-app-pub-3387103384174605/6152072151";
     static final boolean TEST_MODE = BuildConfig.DEBUG || REAL_BANNER.isEmpty() || REAL_INTERSTITIAL.isEmpty();
     static final String BANNER_ID = TEST_MODE ? "ca-app-pub-3940256099942544/6300978111" : REAL_BANNER;
     static final String INTERSTITIAL_ID = TEST_MODE ? "ca-app-pub-3940256099942544/1033173712" : REAL_INTERSTITIAL;

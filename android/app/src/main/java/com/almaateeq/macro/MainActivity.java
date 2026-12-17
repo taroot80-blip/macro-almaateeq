@@ -45,6 +45,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private View topPad, bottomPad;
     private AdsManager ads;
+    private Plan plan;
     private InAppUpdates updates;
     /** صفحة سياسة الخصوصية وشروط الاستخدام على موقعه */
     static final String PRIVACY_URL = "https://almaateeq.com/apps/macro/privacy.html";
@@ -101,7 +102,16 @@ public class MainActivity extends Activity {
         Alarm.scheduleAll(this);
         Watch.sync(this);
         ads = new AdsManager(this, bannerHolder);
+        // الخطة: شهر مجاني ثم اشتراك شهري؛ المشترك بلا إعلانات
+        plan = new Plan(this, new Plan.Listener() {
+            @Override public void onPlan(org.json.JSONObject st) {
+                if (ads != null) ads.setPremium(st.optBoolean("sub"));
+                js("window.onPlan&&window.onPlan(" + st + ")");
+            }
+        });
+        ads.setPremium(plan.subscribed());
         ads.start();
+        plan.start();
         updates = new InAppUpdates(this);
         updates.check();
     }
@@ -119,6 +129,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         if (updates != null) updates.release();
         if (ads != null) ads.destroy();
+        if (plan != null) plan.release();
         super.onDestroy();
     }
 
@@ -143,6 +154,7 @@ public class MainActivity extends Activity {
         super.onResume();
         if (updates != null) updates.onResume();
         if (ads != null) ads.resume();
+        if (plan != null) plan.refresh();
         js("window.refresh&&window.refresh()");
     }
 
@@ -260,6 +272,9 @@ public class MainActivity extends Activity {
             runOnUiThread(new Runnable() { public void run() { if (ads != null && !isFinishing()) ads.maybeShowInterstitial(); } });
         }
 
+        @JavascriptInterface public String plan() { return plan != null ? plan.state().toString() : "{}"; }
+        @JavascriptInterface public void subscribe() { runOnUiThread(new Runnable() { public void run() { if (plan != null) plan.subscribe(); } }); }
+        @JavascriptInterface public void manage() { runOnUiThread(new Runnable() { public void run() { if (plan != null) plan.manage(); } }); }
         @JavascriptInterface public boolean privacyNeeded() { return ads != null && ads.privacyNeeded(); }
 
         @JavascriptInterface

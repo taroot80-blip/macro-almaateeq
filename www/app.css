@@ -448,3 +448,12 @@ body.win button, body.win .tile { cursor: pointer; }
 .card.priv .wide { margin-top: 10px; }
 .priv h3 { margin: 0 0 6px; font-size: 17px; color: var(--gold2); }
 .tasweeq .priv h3 { color: #173a2b; }
+
+/* الخطة */
+.plan-chip{display:inline-block;margin-top:6px;padding:4px 12px;border-radius:999px;border:1px solid rgba(242,182,50,.45);background:rgba(242,182,50,.1);color:var(--gold);font:700 12px/1.5 inherit;font-family:inherit;cursor:pointer;animation:pop .5s both}
+.plan-chip.ok{border-color:rgba(80,200,140,.5);background:rgba(80,200,140,.12);color:#7fe0ae}
+.plan-chip.end{background:var(--gold);color:var(--ink);animation:pop .5s both,glow 2.4s ease-in-out infinite}
+.plan-chip[hidden]{display:none}
+.perks{list-style:none;padding:0;margin:12px 0 16px}
+.perks li{padding:7px 28px 7px 0;position:relative;font-weight:600}
+.perks li::before{content:"✓";position:absolute;right:4px;color:var(--gold);font-weight:800}

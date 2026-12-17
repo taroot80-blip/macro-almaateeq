@@ -12,6 +12,7 @@ const M = window.M || (() => {
     get: k => ls('ui_' + k, ''), put: (k, v) => set('ui_' + k, v),
     runNow: () => { }, buzz: () => { }, ask: () => { }, theme: () => { },
     apps: () => JSON.stringify(apps.map(([pkg, label]) => ({ pkg, label }))),
+    plan: () => JSON.stringify({ sub: false, trialDays: 30, unlocked: true, price: '' }), subscribe: () => { }, manage: () => { },
     perms: () => JSON.stringify({ access: false, exact: true, overlay: false, dnd: false, write: false, battery: false, notif: true, location: false, bt: true, fsi: true, honor: true })
   };
 })();
@@ -539,11 +540,54 @@ $('#addAct').onclick = () => {
     setTimeout(() => { const l = $('#actions').lastElementChild; l && l.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 120);
   };
 };
+
+/* ———————— الخطة: شهر مجاني ثم اشتراك شهري ———————— */
+let plan = null;
+try { plan = JSON.parse(M.plan ? M.plan() : 'null'); } catch (e) { plan = null; }
+function paintPlan() {
+  let el = $('#planChip');
+  if (!el) {
+    el = document.createElement('button'); el.id = 'planChip';
+    $('#count').insertAdjacentElement('afterend', el);
+    el.onclick = e => { e.stopPropagation(); buzz(10); paywall(false); };
+  }
+  if (!plan) { el.hidden = true; return; }
+  el.hidden = false;
+  el.className = 'plan-chip' + (plan.sub ? ' ok' : (plan.unlocked ? '' : ' end'));
+  el.textContent = plan.sub ? 'مشترك ✓ · بلا إعلانات'
+    : (plan.unlocked ? 'الشهر المجاني: باقٍ ' + ar(plan.trialDays) + ' ' + (plan.trialDays > 10 || plan.trialDays < 3 ? 'يومًا' : 'أيام')
+      : 'انتهى الشهر المجاني · اشترك');
+}
+function paywall(locked) {
+  const p = plan || {};
+  if (p.sub) {
+    const b = openSheet(`<h3>أنت مشترك ✓</h3><p class="note" style="text-align:center">كل الماكروهات تعمل، وبلا إعلانات.</p>
+      <button class="btn ghost wide" id="pMan">إدارة الاشتراك أو إلغاؤه</button>`);
+    b.querySelector('#pMan').onclick = () => { try { M.manage(); } catch (e) { } };
+    return;
+  }
+  const end = locked || !p.unlocked;
+  const price = p.price ? p.price + ' شهريًا' : 'اشتراك شهري';
+  const b = openSheet(`<h3>${end ? 'انتهى الشهر المجاني' : 'اشترك في ماكرو المعاتيق'}</h3>
+    <p class="note" style="text-align:center">${end ? 'ماكروهاتك محفوظة، لكنها متوقفة حتى تشترك.' : 'باقٍ لك ' + ar(p.trialDays || 0) + ' يومًا مجانًا. اشترك متى شئت لتبقى ماكروهاتك تعمل بعد الشهر.'}</p>
+    <ul class="perks"><li>كل الماكروهات تعمل في وقتها</li><li>إضافة ماكروهات بلا حدود</li><li>بلا إعلانات</li><li>يتجدد شهريًا، وتلغيه متى شئت من Google Play</li></ul>
+    ${p.error ? '<p class="note" style="color:#e66">' + esc(p.error) + '</p>' : ''}
+    <button class="btn gold wide" id="pSub">اشترك · ${esc(price)}</button>`);
+  b.querySelector('#pSub').onclick = () => { buzz(15); try { M.subscribe(); } catch (e) { } };
+}
+window.onPlan = d => {
+  const was = plan; plan = d; paintPlan();
+  if (d.error) { paywall(false); return; }
+  if (was && !was.sub && d.sub) { closeSheet(); flash(); toast('شكرًا لاشتراكك: فُتح كل شيء وأُزيلت الإعلانات'); }
+};
+const locked = () => plan && !plan.unlocked;
 $('#save').onclick = () => {
+  if (locked()) { paywall(true); return; }
   const err = validate(); if (err) { toast(err); buzz(40); return; }
   commit(); flash(); buzz(30); toast('حُفظ الماكرو'); go('home'); brk();
 };
 $('#test').onclick = () => {
+  if (locked()) { paywall(true); return; }
   const err = validate(); if (err) { toast(err); buzz(40); return; }
   commit(); M.runNow(cur.id); buzz(20); toast('يُنفّذ الآن… راقب هاتفك');
 };
@@ -556,8 +600,8 @@ $('#del').onclick = () => {
     list = list.filter(m => m.id !== cur.id); persist(); closeSheet(); buzz(30); toast('حُذف الماكرو'); go('home');
   };
 };
-$('#add').onclick = () => { buzz(12); openEditor(null); };
-$('#quick').onclick = () => { buzz(12); quick(); };
+$('#add').onclick = () => { buzz(12); if (locked()) { paywall(true); return; } openEditor(null); };
+$('#quick').onclick = () => { buzz(12); if (locked()) { paywall(true); return; } quick(); };
 
 /* جزيئات لامعة تصعد في الخلفية */
 (() => {
@@ -590,4 +634,4 @@ applyTheme(M.get('theme') || 'gold');
 document.body.classList.toggle('win', WIN);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') window.back(); });
 
-loadPerms(); load(); renderHome();
+loadPerms(); load(); renderHome(); paintPlan();

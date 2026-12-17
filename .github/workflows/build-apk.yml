@@ -10,43 +10,76 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: الواجهة إلى أصول أندرويد
+      - name: الواجهة إلى أصول أندرويد (مع تشويش شيفرة الصفحة)
         run: |
           mkdir -p android/app/src/main/assets
           cp -r www android/app/src/main/assets/www
+          npx --yes terser@5 www/app.js --compress --mangle --comments false -o android/app/src/main/assets/www/app.js
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '21' }
-      - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: '8.14.3' }
-      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
-      - name: Build
-        working-directory: android
+      - name: مفتاح الرفع من الأسرار (لا يُحفظ في المستودع)
         env:
           KS_B64: ${{ secrets.KS_B64 }}
           KS_PASSWORD: ${{ secrets.KS_PASSWORD }}
-          KS_ALIAS: macro-almaateeq-upload
-          KS_FILE: macro-upload.jks
+        run: |
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASSWORD" ]; then
+            KS="$RUNNER_TEMP/macro-upload.keystore"
+            CLEAN=$(printf '%s' "$KS_B64" | tr -d '[:space:]' | sed 's/^\xEF\xBB\xBF//')
+            echo "فحص KS_B64: الطول ${#CLEAN}، باقي القسمة على 4 = $(( ${#CLEAN} % 4 ))"
+            if ! printf '%s' "$CLEAN" | base64 -d > "$KS" 2>/dev/null; then echo "::error::KS_B64 ليس نص المفتاح المحوَّل كاملًا"; exit 1; fi
+            ALIAS=$(keytool -list -keystore "$KS" -storepass "$KS_PASSWORD" 2>/dev/null | grep -iE 'PrivateKeyEntry' | head -1 | cut -d, -f1)
+            if [ -z "$ALIAS" ]; then
+              # مفتاح صُنع بـopenssl على الماك قد يكون بتغليف قديم؛ يُفتح بـopenssl ويُعاد تغليفه بصيغة يقرؤها Java
+              PEM="$RUNNER_TEMP/macro-key.pem"
+              if openssl pkcs12 -in "$KS" -nodes -passin env:KS_PASSWORD -legacy -out "$PEM" 2>/dev/null || openssl pkcs12 -in "$KS" -nodes -passin env:KS_PASSWORD -out "$PEM" 2>/dev/null; then
+                openssl pkcs12 -export -in "$PEM" -name upload -out "$KS" -passout env:KS_PASSWORD
+                shred -u "$PEM" 2>/dev/null || rm -f "$PEM"
+                ALIAS=$(keytool -list -keystore "$KS" -storepass "$KS_PASSWORD" 2>/dev/null | grep -iE 'PrivateKeyEntry' | head -1 | cut -d, -f1)
+              else
+                echo "::error::كلمة السر في KS_PASSWORD لا تفتح المفتاح"; exit 1
+              fi
+            fi
+            if [ -z "$ALIAS" ]; then echo "::error::تعذّر فتح المفتاح: تأكد من KS_B64 وKS_PASSWORD"; exit 1; fi
+            echo "KS_FILE=$KS" >> "$GITHUB_ENV"
+            echo "KS_ALIAS=$ALIAS" >> "$GITHUB_ENV"
+            echo "SIGNED=1" >> "$GITHUB_ENV"
+            keytool -list -v -keystore "$KS" -storepass "$KS_PASSWORD" -alias "$ALIAS" | grep -E 'SHA1:|SHA256:' | head -2
+          else
+            echo "::warning::لم يُضف مفتاح الرفع بعد (KS_B64 وKS_PASSWORD)؛ يُبنى APK بمفتاح التجربة فقط، ولا AAB."
+          fi
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.14.3' }
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+      - name: البناء مع تشويش R8
+        working-directory: android
+        env:
+          KS_PASSWORD: ${{ secrets.KS_PASSWORD }}
         run: |
           mkdir -p ../out
-          if [ -n "$KS_B64" ] && [ -n "$KS_PASSWORD" ]; then
-            echo "$KS_B64" | tr -d ' \r\n' | base64 -d > macro-upload.jks
-            gradle :app:assembleRelease :app:bundleRelease --no-daemon
+          if [ "$SIGNED" = "1" ]; then
+            gradle :app:assembleRelease :app:bundleRelease --no-daemon --stacktrace
             cp app/build/outputs/bundle/release/app-release.aab ../out/macro-almaateeq.aab
           else
-            unset KS_PASSWORD KS_B64
-            gradle :app:assembleRelease --no-daemon
+            unset KS_PASSWORD KS_FILE
+            gradle :app:assembleRelease --no-daemon --stacktrace
           fi
           cp app/build/outputs/apk/release/app-release.apk ../out/macro-almaateeq.apk
+          cp app/build/outputs/mapping/release/mapping.txt ../out/macro-almaateeq-mapping.txt
           ls -la ../out
+      - name: التحقق من التشويش
+        run: |
+          unzip -p out/macro-almaateeq.apk classes.dex | strings | grep -c 'InAppUpdates' && echo "::warning::اسم الصنف ظاهر" || echo "أسماء الأصناف مشوشة"
+          unzip -p out/macro-almaateeq.apk assets/www/app.js | grep -c 'function renderHome' && echo "::warning::شيفرة الصفحة غير مشوشة" || echo "شيفرة الصفحة مشوشة"
       - uses: actions/upload-artifact@v4
-        with: { name: macro-almaateeq-apk, path: out/ }
+        continue-on-error: true
+        with: { name: macro-almaateeq-apk, path: out/, retention-days: 3 }
       - name: Publish latest APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag 2>/dev/null || true
-          gh release create latest out/* --title "ماكرو المعاتيق — أحدث APK" \
-            --notes "نزّل macro-almaateeq.apk وثبّته على هاتف أندرويد."
+          gh release create latest out/* --title "ماكرو المعاتيق — أحدث نسخة" \
+            --notes "macro-almaateeq.apk للتثبيت والتجربة، وmacro-almaateeq.aab لرفعه إلى Google Play، وملف mapping لإرفاقه في Play (فك التشويش في تقارير الأعطال)."
 
   windows:
     runs-on: windows-latest

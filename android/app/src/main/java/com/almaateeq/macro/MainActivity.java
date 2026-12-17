@@ -143,15 +143,15 @@ public class MainActivity extends Activity {
         super.onResume();
         if (updates != null) updates.onResume();
         if (ads != null) ads.resume();
-        js("window.refresh&&refresh()");
+        js("window.refresh&&window.refresh()");
     }
 
     @Override
-    public void onRequestPermissionsResult(int req, String[] p, int[] r) { js("window.refresh&&refresh()"); }
+    public void onRequestPermissionsResult(int req, String[] p, int[] r) { js("window.refresh&&window.refresh()"); }
 
     @Override
     public void onBackPressed() {
-        web.evaluateJavascript("window.back?back():false", new ValueCallback<String>() {
+        web.evaluateJavascript("window.back?window.back():false", new ValueCallback<String>() {
             public void onReceiveValue(String v) { if (!"true".equals(v)) finish(); }
         });
     }
@@ -304,7 +304,7 @@ public class MainActivity extends Activity {
                     Store.prefs(this).edit().putBoolean("access_consent", true).apply();
                     start(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
                 })
-                .setNegativeButton("لا أوافق", (x, w) -> js("window.toast&&toast('لن تعمل ماكروهات الفتح والإغلاق والقفل دون «إمكانية الوصول».')"))
+                .setNegativeButton("لا أوافق", (x, w) -> js("window.toast&&window.toast('لن تعمل ماكروهات الفتح والإغلاق والقفل دون «إمكانية الوصول».')"))
                 .setCancelable(true)
                 .create();
         d.show();

@@ -125,6 +125,7 @@ function go(v) {
   if (v === 'perm') renderPerms();
   if (v === 'home') renderHome();
 }
+window.toast = toast;
 window.back = () => {
   if ($('#sheet').classList.contains('on')) { closeSheet(); return true; }
   if (view !== 'home') { go('home'); return true; }

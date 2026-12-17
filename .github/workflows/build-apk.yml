@@ -14,7 +14,7 @@ jobs:
         run: |
           mkdir -p android/app/src/main/assets
           cp -r www android/app/src/main/assets/www
-          npx --yes terser@5 www/app.js --compress --mangle --comments false -o android/app/src/main/assets/www/app.js
+          npx --yes terser@5 www/app.js --compress --mangle toplevel --comments false -o android/app/src/main/assets/www/app.js
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '21' }
       - name: مفتاح الرفع من الأسرار (لا يُحفظ في المستودع)

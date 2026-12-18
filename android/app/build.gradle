@@ -13,7 +13,7 @@ android {
         applicationId 'com.almaateeq.macro'
         minSdk 26
         targetSdk 36
-        versionCode 5
+        versionCode 6
         versionName '1.4'
     }
     buildFeatures { buildConfig true }
@@ -46,6 +46,6 @@ dependencies {
     // إعلانات Google (بانر وبيني) وموافقة المستخدم UMP
     implementation 'com.google.android.gms:play-services-ads:24.4.0'
     // الاشتراك الشهري من Google Play بعد الشهر المجاني
-    implementation 'com.android.billingclient:billing:7.1.1'
+    implementation 'com.android.billingclient:billing:8.0.0'
     implementation 'com.google.android.ump:user-messaging-platform:3.2.0'
 }

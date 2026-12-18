@@ -89,6 +89,7 @@ public final class Plan {
                     }
                 })
                 .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
+                .enableAutoServiceReconnection()
                 .build();
         connect();
         publish();
@@ -133,7 +134,8 @@ public final class Plan {
                 .setProductList(Collections.singletonList(QueryProductDetailsParams.Product.newBuilder()
                         .setProductId(PRODUCT).setProductType(BillingClient.ProductType.SUBS).build()))
                 .build();
-        client.queryProductDetailsAsync(q, (r, l) -> {
+        client.queryProductDetailsAsync(q, (r, res) -> {
+            List<ProductDetails> l = res.getProductDetailsList();
             if (l != null && !l.isEmpty()) {
                 details = l.get(0);
                 try {

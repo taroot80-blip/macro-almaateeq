@@ -51,7 +51,7 @@ public final class AdsManager {
     static final String INTERSTITIAL_ID = TEST_MODE ? "ca-app-pub-3940256099942544/1033173712" : REAL_INTERSTITIAL;
     static final String SUPABASE_URL = "https://ckounswwbsfbvtwczoqn.supabase.co";
     static final String SUPABASE_ANON = "sb_publishable_5reApMleeJ9PPRSdmAD0MQ_kNlNuECa"; // مفتاح القراءة العام فقط
-    static final long INTERSTITIAL_GAP_MS = 3 * 60 * 1000;          // إعلان واحد كل 3 دقائق على الأكثر
+    static final long INTERSTITIAL_GAP_MS = 2 * 60 * 1000;          // إعلان واحد كل دقيقتين على الأكثر (النسخة المجانية)
 
     private final Activity act;
     private final FrameLayout bannerHolder;
@@ -103,7 +103,7 @@ public final class AdsManager {
         MobileAds.initialize(act, s -> act.runOnUiThread(this::apply));
     }
 
-    /** المشترك في «ماكرو المعاتيق» لا يرى إعلانات. */
+    /** في الشهر المجاني والأشهر الستة والنسخة الكاملة لا تظهر إعلانات. */
     private volatile boolean premium;
     public void setPremium(boolean p) {
         if (premium == p) return;

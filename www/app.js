@@ -12,7 +12,7 @@ const M = window.M || (() => {
     get: k => ls('ui_' + k, ''), put: (k, v) => set('ui_' + k, v),
     runNow: () => { }, buzz: () => { }, ask: () => { }, theme: () => { },
     apps: () => JSON.stringify(apps.map(([pkg, label]) => ({ pkg, label }))),
-    plan: () => JSON.stringify({ sub: false, trialDays: 30, unlocked: true, price: '' }), subscribe: () => { }, manage: () => { },
+    plan: () => JSON.stringify({ life: false, trialDays: 30, passDays: 0, passUsed: false, adFree: true, passPrice: '', lifePrice: '' }), buy: () => { },
     perms: () => JSON.stringify({ access: false, exact: true, overlay: false, dnd: false, write: false, battery: false, notif: true, location: false, bt: true, fsi: true, honor: true })
   };
 })();
@@ -541,46 +541,51 @@ $('#addAct').onclick = () => {
   };
 };
 
-/* ———————— الخطة: شهر مجاني ثم اشتراك شهري ———————— */
+/* ———————— الخطة: شهر مجاني، ثم إعلانات حتى شراء 6 أشهر أو النسخة الكاملة ———————— */
 let plan = null;
 try { plan = JSON.parse(M.plan ? M.plan() : 'null'); } catch (e) { plan = null; }
+const days = n => ar(n) + ' ' + (n > 10 || n < 3 ? 'يومًا' : 'أيام');
 function paintPlan() {
   let el = $('#planChip');
   if (!el) {
     el = document.createElement('button'); el.id = 'planChip';
     $('#count').insertAdjacentElement('afterend', el);
-    el.onclick = e => { e.stopPropagation(); buzz(10); paywall(false); };
+    el.onclick = e => { e.stopPropagation(); buzz(10); paywall(); };
   }
   if (!plan) { el.hidden = true; return; }
   el.hidden = false;
-  el.className = 'plan-chip' + (plan.sub ? ' ok' : (plan.unlocked ? '' : ' end'));
-  el.textContent = plan.sub ? 'مشترك ✓ · بلا إعلانات'
-    : (plan.unlocked ? 'الشهر المجاني: باقٍ ' + ar(plan.trialDays) + ' ' + (plan.trialDays > 10 || plan.trialDays < 3 ? 'يومًا' : 'أيام')
-      : 'انتهى الشهر المجاني · اشترك');
+  el.className = 'plan-chip' + (plan.adFree ? (plan.life ? ' ok' : '') : ' end');
+  el.textContent = plan.life ? 'النسخة الكاملة ✓ · بلا إعلانات'
+    : plan.passDays > 0 ? 'بلا إعلانات: باقٍ ' + days(plan.passDays)
+    : plan.trialDays > 0 ? 'الشهر المجاني: باقٍ ' + days(plan.trialDays)
+    : 'أزل الإعلانات';
 }
-function paywall(locked) {
+function paywall() {
   const p = plan || {};
-  if (p.sub) {
-    const b = openSheet(`<h3>أنت مشترك ✓</h3><p class="note" style="text-align:center">كل الماكروهات تعمل، وبلا إعلانات.</p>
-      <button class="btn ghost wide" id="pMan">إدارة الاشتراك أو إلغاؤه</button>`);
-    b.querySelector('#pMan').onclick = () => { try { M.manage(); } catch (e) { } };
+  if (p.life) {
+    openSheet(`<h3>النسخة الكاملة ✓</h3><p class="note" style="text-align:center">كل شيء مفتوح مدى الحياة، وبلا إعلانات.</p>`);
     return;
   }
-  const end = locked || !p.unlocked;
-  const price = p.price ? p.price + ' شهريًا' : 'اشتراك شهري';
-  const b = openSheet(`<h3>${end ? 'انتهى الشهر المجاني' : 'اشترك في ماكرو المعاتيق'}</h3>
-    <p class="note" style="text-align:center">${end ? 'ماكروهاتك محفوظة، لكنها متوقفة حتى تشترك.' : 'باقٍ لك ' + ar(p.trialDays || 0) + ' يومًا مجانًا. اشترك متى شئت لتبقى ماكروهاتك تعمل بعد الشهر.'}</p>
-    <ul class="perks"><li>كل الماكروهات تعمل في وقتها</li><li>إضافة ماكروهات بلا حدود</li><li>بلا إعلانات</li><li>يتجدد شهريًا، وتلغيه متى شئت من Google Play</li></ul>
+  const head = p.passDays > 0 ? 'باقٍ ' + days(p.passDays) + ' بلا إعلانات'
+    : p.trialDays > 0 ? 'باقٍ لك ' + days(p.trialDays) + ' من الشهر المجاني'
+    : 'انتهت الفترة المجانية، وعادت الإعلانات';
+  const canPass = !p.passUsed;
+  const b = openSheet(`<h3>أزل الإعلانات</h3>
+    <p class="note" style="text-align:center">${head}. ماكروهاتك تعمل في كل الأحوال.</p>
+    <ul class="perks"><li>دفعة واحدة من Google Play، لا اشتراك يتجدد</li><li>بلا إعلانات</li></ul>
     ${p.error ? '<p class="note" style="color:#e66">' + esc(p.error) + '</p>' : ''}
-    <button class="btn gold wide" id="pSub">اشترك · ${esc(price)}</button>`);
-  b.querySelector('#pSub').onclick = () => { buzz(15); try { M.subscribe(); } catch (e) { } };
+    <button class="btn gold wide" id="pLife">النسخة الكاملة مدى الحياة${p.lifePrice ? ' · ' + esc(p.lifePrice) : ''}</button>
+    ${canPass ? `<button class="btn ghost wide" id="pPass" style="margin-top:10px">ستة أشهر بلا إعلانات${p.passPrice ? ' · ' + esc(p.passPrice) : ''} (مرة واحدة فقط)</button>` : ''}`);
+  b.querySelector('#pLife').onclick = () => { buzz(15); try { M.buy('life'); } catch (e) { } };
+  if (canPass) b.querySelector('#pPass').onclick = () => { buzz(15); try { M.buy('pass'); } catch (e) { } };
 }
 window.onPlan = d => {
   const was = plan; plan = d; paintPlan();
-  if (d.error) { paywall(false); return; }
-  if (was && !was.sub && d.sub) { closeSheet(); flash(); toast('شكرًا لاشتراكك: فُتح كل شيء وأُزيلت الإعلانات'); }
+  if (d.error) { paywall(); return; }
+  if (was && !was.life && d.life) { closeSheet(); flash(); toast('شكرًا لك: النسخة الكاملة مفتوحة مدى الحياة وبلا إعلانات'); }
+  else if (was && !(was.passDays > 0) && d.passDays > 0) { closeSheet(); flash(); toast('شكرًا لك: ستة أشهر بلا إعلانات'); }
 };
-const locked = () => plan && !plan.unlocked;
+const locked = () => false;
 $('#save').onclick = () => {
   if (locked()) { paywall(true); return; }
   const err = validate(); if (err) { toast(err); buzz(40); return; }
@@ -589,7 +594,7 @@ $('#save').onclick = () => {
 $('#test').onclick = () => {
   if (locked()) { paywall(true); return; }
   const err = validate(); if (err) { toast(err); buzz(40); return; }
-  commit(); M.runNow(cur.id); buzz(20); toast('يُنفّذ الآن… راقب هاتفك');
+  commit(); M.runNow(cur.id); buzz(20); toast('يُنفّذ الآن… راقب هاتفك'); setTimeout(brk, 4000);
 };
 $('#del').onclick = () => {
   buzz(15);

@@ -38,11 +38,6 @@ final class Engine {
                 wl.acquire(10 * 60 * 1000L);
                 String name = macro.optString("name", "ماكرو");
                 StringBuilder fails = new StringBuilder();
-                if (!Plan.unlocked(c)) {
-                    // انتهى الشهر المجاني ولا اشتراك: لا يُنفَّذ الماكرو، ويُسجَّل السبب
-                    try { Store.log(c, name, "متوقف: انتهى الشهر المجاني، اشترك ليعمل"); } catch (Exception ignored) { }
-                    wl.release(); if (done != null) done.run(); return;
-                }
                 try {
                     JSONArray acts = macro.optJSONArray("actions");
                     if (acts == null) return;

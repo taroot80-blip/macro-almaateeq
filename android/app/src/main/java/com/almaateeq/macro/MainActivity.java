@@ -102,14 +102,14 @@ public class MainActivity extends Activity {
         Alarm.scheduleAll(this);
         Watch.sync(this);
         ads = new AdsManager(this, bannerHolder);
-        // الخطة: شهر مجاني ثم اشتراك شهري؛ المشترك بلا إعلانات
+        // الخطة: شهر مجاني بلا إعلانات، ثم إعلانات حتى شراء 6 أشهر أو النسخة الكاملة
         plan = new Plan(this, new Plan.Listener() {
             @Override public void onPlan(org.json.JSONObject st) {
-                if (ads != null) ads.setPremium(st.optBoolean("sub"));
+                if (ads != null) ads.setPremium(st.optBoolean("adFree"));
                 js("window.onPlan&&window.onPlan(" + st + ")");
             }
         });
-        ads.setPremium(plan.subscribed());
+        ads.setPremium(plan.adFree());
         ads.start();
         plan.start();
         updates = new InAppUpdates(this);
@@ -266,15 +266,14 @@ public class MainActivity extends Activity {
             runOnUiThread(new Runnable() { public void run() { paint(light); } });
         }
 
-        /** استراحة طبيعية (بعد حفظ ماكرو): قد يُعرض إعلان بيني، مرة كل 3 دقائق على الأكثر. */
+        /** استراحة طبيعية (بعد حفظ ماكرو): قد يُعرض إعلان بيني، مرة كل دقيقتين على الأكثر. */
         @JavascriptInterface
         public void brk() {
             runOnUiThread(new Runnable() { public void run() { if (ads != null && !isFinishing()) ads.maybeShowInterstitial(); } });
         }
 
         @JavascriptInterface public String plan() { return plan != null ? plan.state().toString() : "{}"; }
-        @JavascriptInterface public void subscribe() { runOnUiThread(new Runnable() { public void run() { if (plan != null) plan.subscribe(); } }); }
-        @JavascriptInterface public void manage() { runOnUiThread(new Runnable() { public void run() { if (plan != null) plan.manage(); } }); }
+        @JavascriptInterface public void buy(final String which) { runOnUiThread(new Runnable() { public void run() { if (plan != null) plan.buy(which); } }); }
         @JavascriptInterface public boolean privacyNeeded() { return ads != null && ads.privacyNeeded(); }
 
         @JavascriptInterface

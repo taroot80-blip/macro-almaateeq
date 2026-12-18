@@ -24,14 +24,19 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * خطة «ماكرو المعاتيق»: شهر مجاني كامل من أول تثبيت، ثم اشتراك شهري من Google Play (macro_monthly).
- * بعد انتهاء الشهر تبقى الماكروهات معروضة، ويتوقف تنفيذها وإضافة الجديد حتى يشترك المستخدم.
- * الاشتراك يُلغي الإعلانات. وإن لم يتجدد الاشتراك يعود القفل.
+ * خطة «ماكرو المعاتيق» (من النسخة 1.5):
+ * - الشهر الأول من التثبيت مجاني كامل وبلا إعلانات.
+ * - بعده تبقى الماكروهات تعمل، وتظهر الإعلانات، ويُعرض شراءان من Google Play (مرة واحدة لكل منهما):
+ *   · macro_6months: ستة أشهر بلا إعلانات (يُشترى مرة واحدة فقط؛ إذا انتهت عادت الإعلانات).
+ *   · macro_lifetime: النسخة الكاملة مدى الحياة بلا إعلانات.
  */
 public final class Plan {
 
-    public static final String PRODUCT = "macro_monthly";
-    static final long TRIAL_MS = 30L * 24 * 60 * 60 * 1000;
+    public static final String PASS = "macro_6months";
+    public static final String LIFE = "macro_lifetime";
+    static final long DAY = 24L * 60 * 60 * 1000;
+    static final long TRIAL_MS = 30 * DAY;
+    static final long PASS_MS = 183 * DAY;
 
     public interface Listener { void onPlan(JSONObject state); }
 
@@ -39,15 +44,13 @@ public final class Plan {
     private final Listener listener;
     private final SharedPreferences prefs;
     private BillingClient client;
-    private ProductDetails details;
-    private volatile boolean subscribed;
-    private volatile String price = "";
+    private ProductDetails passDetails, lifeDetails;
+    private volatile String passPrice = "", lifePrice = "";
 
     public Plan(Activity act, Listener listener) {
         this.act = act;
         this.listener = listener;
         this.prefs = act.getSharedPreferences("plan", 0);
-        subscribed = prefs.getBoolean("sub", false);     // آخر حالة معروفة حتى يرد Google Play
         if (!prefs.contains("start")) prefs.edit().putLong("start", firstInstall()).apply();
     }
 
@@ -58,33 +61,27 @@ public final class Plan {
         } catch (Exception e) { return System.currentTimeMillis(); }
     }
 
-    /** للمحرّك في الخلفية: هل يُنفَّذ الماكرو؟ (آخر حالة اشتراك معروفة + الشهر المجاني) */
-    public static boolean unlocked(android.content.Context c) {
-        SharedPreferences p = c.getSharedPreferences("plan", 0);
-        if (p.getBoolean("sub", false)) return true;
-        long start = p.getLong("start", 0);
-        if (start == 0) {
-            try { start = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).firstInstallTime; }
-            catch (Exception e) { return true; }
-        }
-        return System.currentTimeMillis() < start + TRIAL_MS;
-    }
+    /** الماكروهات تعمل دائمًا؛ الشراء يرفع الإعلانات فقط. */
+    public static boolean unlocked(android.content.Context c) { return true; }
 
     public long trialLeftMs() {
-        long left = prefs.getLong("start", System.currentTimeMillis()) + TRIAL_MS - System.currentTimeMillis();
-        return Math.max(0, left);
+        return Math.max(0, prefs.getLong("start", System.currentTimeMillis()) + TRIAL_MS - System.currentTimeMillis());
     }
-
-    /** هل يُسمح بالحذف والنقل الآن؟ */
-    public boolean unlocked() { return subscribed || trialLeftMs() > 0; }
-    public boolean subscribed() { return subscribed; }
+    public boolean lifetime() { return prefs.getBoolean("life", false); }
+    public long passLeftMs() {
+        long t = prefs.getLong("passAt", 0);
+        return t == 0 ? 0 : Math.max(0, t + PASS_MS - System.currentTimeMillis());
+    }
+    public boolean passUsed() { return prefs.getLong("passAt", 0) != 0; }
+    /** بلا إعلانات: الشهر المجاني، أو الأشهر الستة، أو النسخة الكاملة. */
+    public boolean adFree() { return lifetime() || passLeftMs() > 0 || trialLeftMs() > 0; }
 
     public void start() {
         client = BillingClient.newBuilder(act)
                 .setListener(new PurchasesUpdatedListener() {
                     @Override
                     public void onPurchasesUpdated(BillingResult r, List<Purchase> list) {
-                        if (r.getResponseCode() == BillingClient.BillingResponseCode.OK && list != null) handle(list);
+                        if (r.getResponseCode() == BillingClient.BillingResponseCode.OK && list != null) handle(list, false);
                         else publish();
                     }
                 })
@@ -107,69 +104,62 @@ public final class Plan {
         });
     }
 
-    /** يقرأ الاشتراك النشط من Google Play (عند الفتح وعند العودة إلى التطبيق). */
+    /** يقرأ المشتريات من Google Play (عند الفتح وعند العودة إلى التطبيق). */
     public void refresh() {
         if (client == null || !client.isReady()) return;
-        client.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.SUBS).build(),
-                (r, list) -> { if (r.getResponseCode() == BillingClient.BillingResponseCode.OK) handle(list); });
+        client.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.INAPP).build(),
+                (r, list) -> { if (r.getResponseCode() == BillingClient.BillingResponseCode.OK) handle(list, true); });
     }
 
-    private void handle(List<Purchase> list) {
-        boolean active = false;
+    private void handle(List<Purchase> list, boolean full) {
+        boolean life = false; long passAt = prefs.getLong("passAt", 0);
         for (Purchase p : list) {
-            if (!p.getProducts().contains(PRODUCT)) continue;
             if (p.getPurchaseState() != Purchase.PurchaseState.PURCHASED) continue;
-            active = true;
+            if (p.getProducts().contains(LIFE)) life = true;
+            if (p.getProducts().contains(PASS)) passAt = p.getPurchaseTime();
             if (!p.isAcknowledged()) {
                 client.acknowledgePurchase(AcknowledgePurchaseParams.newBuilder().setPurchaseToken(p.getPurchaseToken()).build(), r -> { });
             }
         }
-        subscribed = active;
-        prefs.edit().putBoolean("sub", active).apply();
+        SharedPreferences.Editor e = prefs.edit();
+        if (full) e.putBoolean("life", life); else if (life) e.putBoolean("life", true);
+        if (passAt != 0) e.putLong("passAt", passAt);
+        e.apply();
         publish();
     }
 
     private void loadDetails() {
         QueryProductDetailsParams q = QueryProductDetailsParams.newBuilder()
-                .setProductList(Collections.singletonList(QueryProductDetailsParams.Product.newBuilder()
-                        .setProductId(PRODUCT).setProductType(BillingClient.ProductType.SUBS).build()))
+                .setProductList(java.util.Arrays.asList(
+                        QueryProductDetailsParams.Product.newBuilder().setProductId(PASS).setProductType(BillingClient.ProductType.INAPP).build(),
+                        QueryProductDetailsParams.Product.newBuilder().setProductId(LIFE).setProductType(BillingClient.ProductType.INAPP).build()))
                 .build();
         client.queryProductDetailsAsync(q, (r, res) -> {
             List<ProductDetails> l = res.getProductDetailsList();
-            if (l != null && !l.isEmpty()) {
-                details = l.get(0);
-                try {
-                    List<ProductDetails.SubscriptionOfferDetails> offers = details.getSubscriptionOfferDetails();
-                    List<ProductDetails.PricingPhase> phases = offers.get(0).getPricingPhases().getPricingPhaseList();
-                    price = phases.get(phases.size() - 1).getFormattedPrice();
-                } catch (Exception ignored) { }
+            if (l != null) for (ProductDetails d : l) {
+                String price = "";
+                try { price = d.getOneTimePurchaseOfferDetails().getFormattedPrice(); } catch (Exception ignored) { }
+                if (PASS.equals(d.getProductId())) { passDetails = d; passPrice = price; }
+                if (LIFE.equals(d.getProductId())) { lifeDetails = d; lifePrice = price; }
             }
             publish();
         });
     }
 
-    /** يفتح شاشة الاشتراك من Google Play. */
-    public void subscribe() {
-        if (client == null || !client.isReady() || details == null || details.getSubscriptionOfferDetails() == null
-                || details.getSubscriptionOfferDetails().isEmpty()) {
+    /** يفتح شاشة الشراء من Google Play: "pass" للأشهر الستة، و"life" للنسخة الكاملة. */
+    public void buy(String which) {
+        ProductDetails d = "pass".equals(which) ? passDetails : lifeDetails;
+        if ("pass".equals(which) && passUsed()) return;
+        if (client == null || !client.isReady() || d == null) {
             if (client != null && !client.isReady()) connect();
             notReady();
             return;
         }
-        String token = details.getSubscriptionOfferDetails().get(0).getOfferToken();
         BillingFlowParams p = BillingFlowParams.newBuilder()
                 .setProductDetailsParamsList(Collections.singletonList(BillingFlowParams.ProductDetailsParams.newBuilder()
-                        .setProductDetails(details).setOfferToken(token).build()))
+                        .setProductDetails(d).build()))
                 .build();
         client.launchBillingFlow(act, p);
-    }
-
-    /** صفحة إدارة الاشتراك وإلغائه في Google Play. */
-    public void manage() {
-        try {
-            act.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(
-                    "https://play.google.com/store/account/subscriptions?sku=" + PRODUCT + "&package=" + act.getPackageName())));
-        } catch (Exception ignored) { }
     }
 
     private void notReady() {
@@ -180,11 +170,13 @@ public final class Plan {
     public JSONObject state() {
         JSONObject o = new JSONObject();
         try {
-            o.put("sub", subscribed);
-            long left = trialLeftMs();
-            o.put("trialDays", (int) Math.ceil(left / 86400000.0));
-            o.put("unlocked", unlocked());
-            o.put("price", price);
+            o.put("life", lifetime());
+            o.put("trialDays", (int) Math.ceil(trialLeftMs() / (double) DAY));
+            o.put("passDays", (int) Math.ceil(passLeftMs() / (double) DAY));
+            o.put("passUsed", passUsed());
+            o.put("adFree", adFree());
+            o.put("passPrice", passPrice);
+            o.put("lifePrice", lifePrice);
         } catch (Exception ignored) { }
         return o;
     }

@@ -43,6 +43,7 @@ android {
 dependencies {
     // تحديثات Google Play من داخل التطبيق (مرن أساسي، وإجباري للتحديث الضروري)
     implementation 'com.google.android.play:app-update:2.1.0'
+    implementation 'com.google.android.play:review:2.0.2'
     // إعلانات Google (بانر وبيني) وموافقة المستخدم UMP
     implementation 'com.google.android.gms:play-services-ads:24.4.0'
     // الاشتراك الشهري من Google Play بعد الشهر المجاني

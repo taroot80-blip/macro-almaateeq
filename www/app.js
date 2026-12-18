@@ -436,7 +436,7 @@ function renderPerms() {
   $('#honorBox').hidden = !perms.honor;
   const pv = $('#privBox');
   if (pv) {
-    pv.hidden = WIN;
+    pv.hidden = WIN; const rb = $('#rateBox'); if (rb) rb.hidden = WIN;
     let need = false; try { need = !!(M.privacyNeeded && M.privacyNeeded()); } catch (e) { }
     $('#privOpts').hidden = !need;
   }
@@ -445,6 +445,8 @@ function renderPerms() {
 /* ———————— الأحداث ———————— */
 document.addEventListener('click', e => {
   const t = e.target;
+  const fb = t.closest('[data-fb]');
+  if (fb) { buzz(8); try { M[fb.dataset.fb] && M[fb.dataset.fb](); } catch (e) { } return; }
   const lk = t.closest('[data-url]');
   if (lk) { buzz(8); try { M.url && M.url(lk.dataset.url); } catch (e) { } return; }
   if (t.closest('#privOpts')) { buzz(8); try { M.privacy && M.privacy(); } catch (e) { } return; }
@@ -589,7 +591,7 @@ const locked = () => false;
 $('#save').onclick = () => {
   if (locked()) { paywall(true); return; }
   const err = validate(); if (err) { toast(err); buzz(40); return; }
-  commit(); flash(); buzz(30); toast('حُفظ الماكرو'); go('home'); brk();
+  commit(); flash(); buzz(30); toast('حُفظ الماكرو'); go('home'); brk(); try { M.win && M.win(); } catch (e) { }
 };
 $('#test').onclick = () => {
   if (locked()) { paywall(true); return; }

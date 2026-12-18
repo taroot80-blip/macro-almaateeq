@@ -288,6 +288,12 @@ public class MainActivity extends Activity {
             catch (Exception ignored) { }
         }
 
+        @JavascriptInterface public void rate() { runOnUiThread(() -> Feedback.askReview(MainActivity.this)); }
+        @JavascriptInterface public void store() { runOnUiThread(() -> Feedback.store(MainActivity.this)); }
+        @JavascriptInterface public void developer() { runOnUiThread(() -> Feedback.developer(MainActivity.this)); }
+        @JavascriptInterface public void share() { runOnUiThread(() -> Feedback.share(MainActivity.this, "ماكرو المعاتيق")); }
+        @JavascriptInterface public void win() { runOnUiThread(() -> Feedback.success(MainActivity.this)); }
+
         @JavascriptInterface
         public void buzz(int ms) {
             Vibrator v = (Vibrator) getSystemService(VIBRATOR_SERVICE);

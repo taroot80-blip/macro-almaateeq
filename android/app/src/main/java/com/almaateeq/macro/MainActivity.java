@@ -119,6 +119,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int code, int result, Intent data) {
         if (updates != null && updates.onActivityResult(code, result)) return;
+        if (Owner.onResult(this, code, result, data, new Runnable() { public void run() { if (plan != null) plan.republish(); } })) return;
         super.onActivityResult(code, result, data);
     }
 
@@ -293,6 +294,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void developer() { runOnUiThread(() -> Feedback.developer(MainActivity.this)); }
         @JavascriptInterface public void share() { runOnUiThread(() -> Feedback.share(MainActivity.this, "ماكرو المعاتيق")); }
         @JavascriptInterface public void win() { runOnUiThread(() -> Feedback.success(MainActivity.this)); }
+        @JavascriptInterface public void owner() { runOnUiThread(() -> Owner.pick(MainActivity.this)); }
 
         @JavascriptInterface
         public void buzz(int ms) {

@@ -553,9 +553,16 @@ function paintPlan() {
     el = document.createElement('button'); el.id = 'planChip';
     $('#count').insertAdjacentElement('afterend', el);
     el.onclick = e => { e.stopPropagation(); buzz(10); paywall(); };
+    // تعرّف المالك: ضغطة مطوّلة (ثانيتان) على الشارة تفتح نافذة أندرويد لاختيار الحساب، مرة واحدة على الجهاز
+    let t = null;
+    const start = () => { t = setTimeout(() => { t = null; try { M.owner && M.owner(); } catch (e) { } }, 2000); };
+    const stop = () => { if (t) { clearTimeout(t); t = null; } };
+    el.addEventListener('touchstart', start, { passive: true }); el.addEventListener('mousedown', start);
+    ['touchend', 'touchcancel', 'mouseup', 'mouseleave'].forEach(ev => el.addEventListener(ev, stop));
   }
   if (!plan) { el.hidden = true; return; }
   el.hidden = false;
+  if (plan.owner) { el.className = 'plan-chip ok'; el.textContent = '👑 أنت المالك'; return; }
   el.className = 'plan-chip' + (plan.adFree ? (plan.life ? ' ok' : '') : ' end');
   el.textContent = plan.life ? 'النسخة الكاملة ✓ · بلا إعلانات'
     : plan.passDays > 0 ? 'بلا إعلانات: باقٍ ' + days(plan.passDays)
@@ -564,6 +571,10 @@ function paintPlan() {
 }
 function paywall() {
   const p = plan || {};
+  if (p.owner) {
+    openSheet(`<h3>👑 أنت المالك</h3><p class="note" style="text-align:center">كل شيء مفتوح لك دائمًا.</p>`);
+    return;
+  }
   if (p.life) {
     openSheet(`<h3>النسخة الكاملة ✓</h3><p class="note" style="text-align:center">كل شيء مفتوح مدى الحياة، وبلا إعلانات.</p>`);
     return;

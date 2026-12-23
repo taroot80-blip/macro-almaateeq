@@ -68,6 +68,9 @@ public final class Plan {
         return Math.max(0, prefs.getLong("start", System.currentTimeMillis()) + TRIAL_MS - System.currentTimeMillis());
     }
     public boolean lifetime() { return prefs.getBoolean("life", false); }
+    /** المالك (حساب المطوّر) لا يرى عبارات الشراء ويرى «أنت المالك». */
+    public boolean owner() { return prefs.getBoolean("owner", false); }
+    public void republish() { publish(); }
     public long passLeftMs() {
         long t = prefs.getLong("passAt", 0);
         return t == 0 ? 0 : Math.max(0, t + PASS_MS - System.currentTimeMillis());
@@ -171,6 +174,7 @@ public final class Plan {
         JSONObject o = new JSONObject();
         try {
             o.put("life", lifetime());
+            o.put("owner", owner());
             o.put("trialDays", (int) Math.ceil(trialLeftMs() / (double) DAY));
             o.put("passDays", (int) Math.ceil(passLeftMs() / (double) DAY));
             o.put("passUsed", passUsed());
